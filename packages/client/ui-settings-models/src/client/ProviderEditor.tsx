@@ -279,7 +279,12 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       setDraft(next)
     }
     if (keyValue.length > 0) {
-      const stored = await api.credentials.set({ ref: keyRef, value: keyValue })
+      // `next` is the draft about to be persisted: when this Apply also names
+      // a new `apiKeyEnv` (typed or freshly derived above), the key belongs
+      // under that reference, not the one `keyRef` computed from the profile
+      // as it was before this edit.
+      const effectiveKeyRef = stringAt(next, 'apiKeyEnv') ?? keyRef
+      const stored = await api.credentials.set({ ref: effectiveKeyRef, value: keyValue })
       if (!stored.result.ok) return stored.result.error.message
     }
     setKeyDraft('')
@@ -402,6 +407,22 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                     aria-label={t('customDisplayName')}
                     disabled={disabled}
                     onChange={(event) => { setField('displayName', event.target.value) }}
+                  />
+                </div>
+              )
+              : null}
+            {family === 'pi-ai'
+              ? (
+                <div className={styles['field']}>
+                  <span className={styles['fieldLabel']}>{t('credentialRef')}</span>
+                  <input
+                    className={styles['input']}
+                    type="text"
+                    value={stringAt(draft, 'apiKeyEnv') ?? ''}
+                    placeholder={keyRef}
+                    aria-label={t('credentialRef')}
+                    disabled={disabled}
+                    onChange={(event) => { setField('apiKeyEnv', event.target.value) }}
                   />
                 </div>
               )

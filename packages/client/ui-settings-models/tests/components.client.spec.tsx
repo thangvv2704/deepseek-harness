@@ -920,6 +920,47 @@ describe('ModelsSection', () => {
     await waitFor(() => { expect(set).toHaveBeenCalledWith({ ref: 'ANTHROPIC_API_KEY', value: 'sk-ant' }) })
   })
 
+  it('lets a user point a pi-ai route at a custom credential reference', async () => {
+    const { mutate, set } = await mountSection()
+    fireEvent.click(screen.getByText(en.add))
+    await screen.findByLabelText(en.provider)
+    fireEvent.click(screen.getByText(en.customized))
+    const refInput = screen.getByLabelText<HTMLInputElement>(en.credentialRef)
+    expect(refInput.value).toBe('')
+    expect(refInput.placeholder).toBe('ANTHROPIC_API_KEY')
+    fireEvent.change(refInput, { target: { value: 'CLAUDE_CODE_OAUTH_TOKEN' } })
+    fireEvent.change(screen.getByLabelText<HTMLInputElement>(en.keyInput), { target: { value: 'sk-ant-oat01-x' } })
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      ns: 'llm-pi-ai',
+      ops: [{ op: 'set', path: ['providers', 'anthropic', 'apiKeyEnv'], value: 'CLAUDE_CODE_OAUTH_TOKEN' }],
+      expectedRevision: 0,
+    })
+    await waitFor(() => {
+      expect(set).toHaveBeenCalledWith({ ref: 'CLAUDE_CODE_OAUTH_TOKEN', value: 'sk-ant-oat01-x' })
+    })
+  })
+
+  it('clearing a custom credential reference reverts to the derived default', async () => {
+    const { mutate } = await mountSection()
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    fireEvent.click(screen.getByText(en.customized))
+    const refInput = await screen.findByLabelText<HTMLInputElement>(en.credentialRef)
+    expect(refInput.value).toBe('OPENAI_API_KEY')
+    fireEvent.change(refInput, { target: { value: 'CUSTOM_REF' } })
+    fireEvent.change(refInput, { target: { value: '' } })
+    expect(refInput.value).toBe('')
+    expect(refInput.placeholder).toBe('OPENAI_API_KEY')
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      ns: 'llm-pi-ai',
+      ops: [{ op: 'unset', path: ['providers', 'openai', 'apiKeyEnv'] }],
+      expectedRevision: 0,
+    })
+  })
+
   it('keeps pi-ai provider-native authentication when no key is entered', async () => {
     const { mutate, set } = await mountSection()
     fireEvent.click(screen.getByText(en.add))
